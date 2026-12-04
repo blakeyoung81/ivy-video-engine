@@ -1,0 +1,13 @@
+.venv
+__pycache__/
+*.pyc
+.DS_Store
+
+# Private student data & large rendered/audio outputs
+research/
+out/
+vo/*.mp3
+vo/*.wav
+vo/phon_cache.json
+.env
+*.env

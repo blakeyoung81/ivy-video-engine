@@ -1,0 +1,7 @@
+moderngl
+skia-python
+numpy
+scipy
+soundfile
+Pillow
+requests
