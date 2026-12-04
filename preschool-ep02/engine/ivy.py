@@ -122,9 +122,11 @@ def _back(x, s=1.6):
 
 
 class Ivy:
-    def __init__(self, track=None):
+    def __init__(self, track=None, assets_dir=None):
         self.mt = track
-        self.img = {p: skia.Image.open(f"{ASSETS}/{p}.png") for p in MAN}
+        adir = assets_dir or os.environ.get("IVY_ASSETS") or ASSETS
+        self.man = json.load(open(f"{adir}/ivy_manifest.json"))
+        self.img = {p: skia.Image.open(f"{adir}/{p}.png") for p in self.man}
         self.samp = skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear)
         self.img = {p: im.withDefaultMipmaps() if hasattr(im, "withDefaultMipmaps") else im for p, im in self.img.items()}
 
@@ -146,7 +148,7 @@ class Ivy:
         """c: skia canvas. T: film time (s). (x, bottom): where his feet are centred. h: height in px."""
         if a <= 0.003 or pop <= 0.01:
             return
-        M = MAN[pose]; img = self.img[pose]; IW, IH = M["size"]; k = h / IH
+        M = self.man[pose]; img = self.img[pose]; IW, IH = M["size"]; k = h / IH
         ft = T * TFPS; f = int(math.floor(ft)); fr = ft - f
         shp = (lambda i: self._shp(i)) if talk_gate > 0.5 else (lambda i: 'X')
         ampAt = self._amp
@@ -224,41 +226,43 @@ class Ivy:
 
     def _face(self, c, M, blink, brow, ask, x, y, sc, sw, mw, mo, cu, cl, top, bot, lift, dip, cur, tu, tl, tg):
         colr = _hex(M["col"]); dark = _hex('#1d1408')
+        brow_c = _hex(M.get("brow_col", "#2f2410"))
+        lid_cols = M.get("lid_cols")
         P = lambda col_, **kw: skia.Paint(AntiAlias=True, Color4f=col_, **kw)
         ST = lambda col_, w: skia.Paint(AntiAlias=True, Color4f=col_, Style=skia.Paint.kStroke_Style, StrokeWidth=w,
                                         StrokeCap=skia.Paint.kRound_Cap, StrokeJoin=skia.Paint.kRound_Join)
         ov = lambda cx, cy, rx, ry: skia.Rect.MakeLTRB(cx - rx, cy - ry, cx + rx, cy + ry)
         eyes_on = blink > 0.02
         for n, E in enumerate(M.get("eyes", [])):
-            if not eyes_on and brow <= 0.04: break
-            ex, ey = E["c"]; erx, ery = E["r"]; px, py, prx, pry = E["p"]; hx0, hy0, hr = E["h"]
-            rx, ry = erx - 2.5, ery - 2.5
-            lidU = min(1.0, blink * 1.1); shut = max(0.0, min(1.0, (lidU - 0.55) / 0.3))
-            if eyes_on:
-                c.drawOval(ov(ex, ey, erx + 5, ery + 5), P(colr))
-                c.drawOval(ov(ex, ey, rx, ry), P(skia.Color4f(1, 1, 1, 1)))
-                c.save(); cp = skia.Path(); cp.addOval(ov(ex, ey, rx, ry)); c.clipPath(cp, True)
-                c.drawOval(ov(px, py, prx, pry), P(_hex('#2a1c07')))
-                c.drawCircle(hx0, hy0, hr, P(skia.Color4f(1, 1, 1, 1)))
-                c.drawCircle(px - prx * 0.38, py + pry * 0.45, 2.6, P(skia.Color4f(1, 1, 1, 0.55)))
-                if lidU > 0.03:
-                    c.drawRect(skia.Rect.MakeXYWH(ex - erx - 6, ey - ery - 8, 2 * erx + 12, (2 * ry + 8) * lidU + 2), P(colr))
-                    ly = ey - ry + 2 * ry * lidU
-                    lp = skia.Path(); lp.moveTo(ex - rx, ly); lp.quadTo(ex, ly + 6 * lidU, ex + rx, ly)
-                    c.drawPath(lp, ST(dark, 5 * min(1.0, lidU * 3)))
+            ex, ey = E["c"]; erx, ery = E["r"]
+            rx, ry = erx - 2.0, ery - 2.0
+            lidU = min(1.0, blink * 1.15)
+            ec = _hex(lid_cols[n]) if (lid_cols and n < len(lid_cols)) else colr
+            # Seamless eyelid curtain over the original drawn eye (preserves 2D & 3D eye art cleanly!)
+            if eyes_on and lidU > 0.02:
+                c.save()
+                cp = skia.Path(); cp.addOval(ov(ex, ey, erx + 3.0, ery + 3.0))
+                c.clipPath(cp, True)
+                # Softly shaded eyelid descending from top of eye socket
+                lid_h = (2.0 * (ery + 4.0)) * lidU
+                c.drawRect(skia.Rect.MakeXYWH(ex - erx - 6, ey - ery - 6, 2 * erx + 12, lid_h + 2), P(ec))
                 c.restore()
-                if shut < 0.98:
-                    da = skia.Color4f(dark.fR, dark.fG, dark.fB, 1 - shut)
-                    c.drawOval(ov(ex, ey, rx, ry), ST(da, 5))
-                    c.drawArc(ov(ex, ey, rx, ry), 190.4, 159.2, False, ST(da, 7.5))
-                if shut > 0.02:
-                    c.drawOval(ov(ex, ey, erx + 5, ery + 5), P(skia.Color4f(colr.fR, colr.fG, colr.fB, shut)))
-                    sp = skia.Path(); sp.moveTo(ex - rx * 0.9, ey + ry * 0.2); sp.quadTo(ex, ey + ry * 0.62, ex + rx * 0.9, ey + ry * 0.2)
-                    c.drawPath(sp, ST(skia.Color4f(dark.fR, dark.fG, dark.fB, shut), 6.5))
-            if brow > 0.04:
-                side = -1 if n == 0 else 1; by = ey - ery - 8 - 8 * brow - (5 * ask if n == 1 else 0); tilt = side * 2.5
-                bpth = skia.Path(); bpth.moveTo(ex - rx * 0.7, by - tilt); bpth.quadTo(ex, by - 9, ex + rx * 0.7, by + tilt)
-                c.drawPath(bpth, ST(_hex('#2f2410', min(1.0, brow * 1.6)), 4.5))
+                # Crisp curved lash line along descending eyelid, resting cleanly at lower-mid eye when shut
+                ly = ey - ery * 0.85 + ery * 1.15 * lidU
+                curve_dip = 8.0 * lidU if lidU < 0.75 else 15.0 * lidU
+                lp = skia.Path()
+                lp.moveTo(ex - rx * 0.86, ly - 3.0 * lidU)
+                lp.quadTo(ex, ly + curve_dip, ex + rx * 0.86, ly - 3.0 * lidU)
+                c.drawPath(lp, ST(dark, 5.8 * min(1.0, lidU * 2.5)))
+            # Always-on expressive eyebrows (never pop in/out; smoothly arch on emphasis/questions)
+            side = -1 if n == 0 else 1
+            by = ey - ery - 11.0 - 9.0 * brow - (5.0 * ask if n == 1 else 0.0)
+            tilt = side * (2.0 + 2.2 * brow)
+            arch = 8.0 + 6.0 * brow
+            bpth = skia.Path()
+            bpth.moveTo(ex - rx * 0.62, by - tilt)
+            bpth.quadTo(ex, by - arch, ex + rx * 0.62, by + tilt)
+            c.drawPath(bpth, ST(skia.Color4f(brow_c.fR, brow_c.fG, brow_c.fB, 0.82 + 0.18 * brow), 4.8))
         # paint out the drawn smile
         c.save(); c.translate(M["cx"], M["cy"] + 3); c.scale(48, 26)
         sh = skia.GradientShader.MakeRadial((0, 0), 1.0, [colr.toColor(), colr.toColor(), skia.Color4f(colr.fR, colr.fG, colr.fB, 0).toColor()],
@@ -305,3 +309,31 @@ def portrait_points(pose, cx, bottom, h, n, seed=1, edge=0.0):
     px = idx % IW; py = idx // IW
     pts = np.stack([cx + (px - IW / 2) * k, bottom + (py - IH) * k], 1).astype("f4") + r.normal(0, 0.6, (n, 2)).astype("f4")
     return pts, arr[py, px, :3].astype("f4")
+
+
+def move(t, waypoints, dur=0.95, hop_h=46.0, a=1.0):
+    """Smoothly glide & hop the mascot between staged positions on screen.
+    waypoints: list of (t_start, x, bottom, h, pose[, flip]) sorted by t_start.
+    Returns dict(x, bottom, h, a, pose, flip, hop) ready for Scene.ivy(self, t)."""
+    def _unpack(w):
+        return (w[0], w[1], w[2], w[3], w[4], bool(w[5]) if len(w) > 5 else False)
+    cur = _unpack(waypoints[0])
+    hop = 0.0
+    for nxt_raw in waypoints[1:]:
+        nxt = _unpack(nxt_raw)
+        if t < nxt[0]:
+            break
+        k = (t - nxt[0]) / dur
+        if k < 1.0:
+            s = k * k * (3.0 - 2.0 * k)
+            x = cur[1] + (nxt[1] - cur[1]) * s
+            b = cur[2] + (nxt[2] - cur[2]) * s
+            h = cur[3] + (nxt[3] - cur[3]) * s
+            pose = nxt[4] if k >= 0.45 else cur[4]
+            flip = nxt[5] if k >= 0.45 else cur[5]
+            dist = math.hypot(nxt[1] - cur[1], nxt[2] - cur[2])
+            hop = (hop_h if dist > 30 else 16.0) * math.sin(math.pi * k)
+            cur = (nxt[0], x, b, h, pose, flip)
+            break
+        cur = nxt
+    return dict(x=cur[1], bottom=cur[2], h=cur[3], a=a, pose=cur[4], flip=cur[5], hop=hop)

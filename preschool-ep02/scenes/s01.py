@@ -4,6 +4,7 @@ import numpy as np
 from render import Scene
 from engine.ui import W, H, sm, app, pulse, WHITE, INK
 from engine import swarm as SW
+from engine.ivy import move
 
 SKY = (0.35, 0.86, 1.00)
 SUN = (1.00, 0.84, 0.28)
@@ -24,6 +25,17 @@ class S(Scene):
                scol=(0.45, 0.95, 1.25), ssize=2.5, wob=6)
         sw.key(self.at("c5", 0.0), 1.0, stars=SW.ring(1300, 520, 290, SW.NS, thick=40, seed=13),
                scol=(1.20, 0.45, 0.50), ssize=2.5, wob=6)
+
+    def ivy(self, t):
+        c1, c2, c3, c4, c5 = (self.c(k) for k in ("c1", "c2", "c3", "c4", "c5"))
+        return move(t, [
+            (0.0,      890,  1020, 260, "ivy_explain", False),
+            (c2 - 0.2, 130,  1010, 275, "ivy_point",   False),
+            (c3,       130,  1010, 290, "ivy_peace",   False),
+            (c4 - 0.2, 1770, 1010, 275, "ivy_point",   True),
+            (c5,       1770, 1010, 295, "ivy_peace",   True),
+            (c5 + 4.5, 890,  1020, 275, "ivy_explain", False),
+        ], dur=0.9, hop_h=58.0)
 
     def draw(self, t, ui, glow):
         c1, c2, c3, c4, c5 = (self.c(k) for k in ("c1", "c2", "c3", "c4", "c5"))
