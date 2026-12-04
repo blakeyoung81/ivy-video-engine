@@ -82,9 +82,10 @@ class S(Scene):
             ui.circle(x1, y1 - h1 * 0.62, 46, fill=GOLD, a=kd1)
             ui.text("1", x1, y1 - h1 * 0.62 + 21, 56, (0.08, 0.06, 0.14), a=kd1, weight=800, align="c")
 
-        # Duckling #2 arrives mid-c3
-        t_d2 = c3 + 2.2
-        kd2 = sm(t, t_d2, t_d2 + 0.45)
+        # Duckling #2 arrives on exact spoken word "TWO" (L + 18.92s)
+        L = self.lead
+        t_d2 = L + 18.85
+        kd2 = sm(t, t_d2, t_d2 + 0.40)
         if kd2 > 0.01:
             x2, y2, h2 = 1160, 545, 310
             bob2 = math.sin(t * 4.5 + 1.2) * 15
@@ -94,9 +95,9 @@ class S(Scene):
             ui.circle(x2, y2 - h2 * 0.62, 46, fill=SKY, a=kd2)
             ui.text("2", x2, y2 - h2 * 0.62 + 21, 56, (0.06, 0.08, 0.16), a=kd2, weight=800, align="c")
 
-        # Duckling #3 arrives shortly after
-        t_d3 = c3 + 4.0
-        kd3 = sm(t, t_d3, t_d3 + 0.45)
+        # Duckling #3 arrives on exact spoken word "THREE" (L + 20.12s)
+        t_d3 = L + 20.05
+        kd3 = sm(t, t_d3, t_d3 + 0.40)
         if kd3 > 0.01:
             x3, y3, h3 = 1500, 575, 290
             bob3 = math.sin(t * 4.8 + 2.4) * 14

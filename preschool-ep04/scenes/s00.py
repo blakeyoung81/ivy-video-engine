@@ -59,25 +59,53 @@ class S(Scene):
             glow.rrect(610, 48, 700, 74, 37, stroke=MINT, sw=2.5, a=k0 * 0.55)
             ui.text("IVY SPROUTS  -  LIVING 3D WORLD", 960, 96, 32, WHITE, a=k0, weight=800, align="c")
 
-        # Countdown bubble during c1 -> c2 spark swirl
-        if c1 + 1.0 < t < c2 + 0.1:
-            rem = max(0.0, c2 - t)
-            num = "3" if rem > 2.0 else "2" if rem > 1.0 else "1"
-            kc = sm(t, c1 + 1.0, c1 + 1.4) * (1 - sm(t, c2 - 0.15, c2 + 0.1))
-            ui.circle(1180, 470, 82, fill=(0.05, 0.08, 0.16), a=kc * 0.65)
-            glow.circle(1180, 470, 82, stroke=GOLD, sw=4.5, a=kc * 0.85)
-            ui.text(num, 1180, 502, 86, GOLD, a=kc, weight=800, align="c")
+        # Exact word-synced 3-2-1 countdown during c1 -> c2 spark swirl
+        L = self.lead
+        t3, t2, t1, t_sp = L + 11.88, L + 12.72, L + 13.44, L + 14.24
+        if t3 - 0.1 < t < t_sp + 0.65:
+            if t < t2:
+                num, tn = "3", t3
+            elif t < t1:
+                num, tn = "2", t2
+            elif t < t_sp:
+                num, tn = "1", t1
+            else:
+                num, tn = "SPARKLE!", t_sp
+            kc = sm(t, t3 - 0.1, t3 + 0.15) * (1 - sm(t, t_sp + 0.35, t_sp + 0.65))
+            if num == "SPARKLE!":
+                ui.text(num, 1180, 492, 74, GOLD, a=kc, weight=800, align="c")
+            else:
+                pop_k = 1.0 + 0.18 * math.exp(-max(0.0, t - tn) * 7.0)
+                ui.circle(1180, 470, 78 * pop_k, fill=(0.05, 0.08, 0.16), a=kc * 0.70)
+                glow.circle(1180, 470, 78 * pop_k, stroke=SKY, sw=5.0, a=kc * 0.90)
+                ui.text(num, 1180, 500, 84, GOLD, a=kc, weight=800, align="c")
 
-        # Living 3D Butterfly materializes at c2 and flutters gently through the flowers!
+        # Living 3D Butterfly materializes at c2 and flutters with a shimmering blue & rainbow trail!
         kb = sm(t, c2 - 0.08, c2 + 0.45)
         if kb > 0.01:
+            def bpos(tt):
+                dt_ = tt - c2
+                return 1180 + math.sin(dt_ * 1.45) * 85, 470 + math.sin(dt_ * 2.9) * 32
+            # Shimmering blue & rainbow ribbon trail cleanly BEHIND the fluttering butterfly
+            trail_cols = [SKY, (0.20, 0.58, 1.0), PINK, GOLD, MINT]
+            for ri, rcol in enumerate(trail_cols):
+                off_y = (ri - 2) * 14.0
+                pts_r = []
+                for step in range(20):
+                    tt = t - step * 0.065
+                    if tt < c2:
+                        break
+                    px_, py_ = bpos(tt)
+                    pts_r.append((px_ - 45.0 - step * 11.0, py_ + off_y + math.sin(tt * 6.0 + ri) * 6.0))
+                for j in range(len(pts_r) - 1):
+                    seg_a = kb * (1.0 - j / 20.0) ** 1.3 * 0.72
+                    ui.line(pts_r[j][0], pts_r[j][1], pts_r[j + 1][0], pts_r[j + 1][1],
+                            rcol, a=seg_a, sw=9.0 - ri * 0.5)
             flap = 0.86 + 0.16 * math.sin(t * 9.5)
-            bx = 1180 + math.sin((t - c2) * 1.4) * 55
-            by = 470 + math.sin((t - c2) * 2.6) * 26
+            bx, by = bpos(t)
             tilt = math.sin((t - c2) * 2.2) * 8.0
             draw_item(ui, "butterfly", bx, by, 440 * (0.75 + 0.25 * kb), a=kb,
                       bob=0, tilt=tilt, sx=flap, sy=1.0, shadow=True, shadow_y=845)
-            # Soft sparkle pop ring right on reveal
             pop = pulse(t, c2 + 0.15, 0.55)
             if pop > 0.02:
                 glow.circle(1180, 470, 180 + (1 - pop) * 180, stroke=PINK, sw=6.0, a=pop * 0.75)
